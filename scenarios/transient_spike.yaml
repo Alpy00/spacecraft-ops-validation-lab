@@ -1,0 +1,8 @@
+requirement: REQ-RW-TEMP-001
+description: Record a transient high temperature and reset the persistence timer without opening an overtemperature alarm.
+recording: ../recordings/transient_spike.csv
+parameter: RW1_TEMP
+expected:
+  high_sample_times_s: [2, 3, 4]
+  timer_reset_times_s: [5]
+  alarm_open_times_s: []

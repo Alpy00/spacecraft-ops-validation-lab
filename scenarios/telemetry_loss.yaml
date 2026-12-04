@@ -1,0 +1,13 @@
+requirement: REQ-RW-TEMP-003
+description: Retain an open overtemperature alarm and report the age of its last valid measurement during telemetry loss.
+recording: ../recordings/sustained_heating.csv
+parameter: RW1_TEMP
+clock_ticks_s: [12, 13, 20]
+expected:
+  high_sample_times_s: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+  timer_reset_times_s: []
+  alarm_open_times_s: [7]
+  clock_checks:
+    12: {last_sample_s: 10, last_value: 74.5, age_s: 2, freshness: FRESH, alarm: OPEN}
+    13: {last_sample_s: 10, last_value: 74.5, age_s: 3, freshness: STALE, alarm: OPEN}
+    20: {last_sample_s: 10, last_value: 74.5, age_s: 10, freshness: STALE, alarm: OPEN}

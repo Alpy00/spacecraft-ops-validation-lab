@@ -1,0 +1,10 @@
+version: v2
+parameters:
+  RW1_HOUSING_TEMP:
+    source: RW1_TEMP
+    unit: degC
+    high_limit: 70.0
+    persistence_s: 5
+    max_age_s: 2
+on_alarm_open:
+  RW1_HOUSING_TEMP: PROC-RW-OT-001

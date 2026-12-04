@@ -1,0 +1,8 @@
+kind: procedure_references
+requirement: REQ-RW-PROC-004
+description: Resolve every procedure step parameter in the selected database and verify the wheel-temperature step reads the intended channel.
+expected:
+  unresolved_references: []
+  required_step_channels:
+    PROC-RW-OT-001:
+      Verify wheel temperature: RW1_TEMP

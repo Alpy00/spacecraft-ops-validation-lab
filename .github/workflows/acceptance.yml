@@ -1,0 +1,23 @@
+name: Spacecraft acceptance
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  temperature-campaign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: Run the release matrix and verify the example report
+        run: |
+          python -m spacecraft_ops.demo --report "$RUNNER_TEMP/acceptance.md"
+          diff -u reports/acceptance.md "$RUNNER_TEMP/acceptance.md"
+          cat "$RUNNER_TEMP/acceptance.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the acceptance decision and rule behavior
+        run: python -m pytest -q

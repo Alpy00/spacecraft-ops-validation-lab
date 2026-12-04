@@ -1,0 +1,8 @@
+version: v2
+procedures:
+  PROC-RW-OT-001:
+    title: Assess reaction-wheel overtemperature
+    steps:
+      - name: Verify wheel temperature
+        parameter: RW1_HOUSING_TEMP
+        instruction: Record the wheel temperature and mission time at alarm opening.

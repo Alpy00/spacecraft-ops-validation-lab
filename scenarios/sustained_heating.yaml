@@ -1,0 +1,9 @@
+requirement: REQ-RW-TEMP-002
+description: Open one overtemperature alarm during sustained heating and identify the operator procedure.
+recording: ../recordings/sustained_heating.csv
+parameter: RW1_TEMP
+expected:
+  high_sample_times_s: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+  timer_reset_times_s: []
+  alarm_open_window_s: [7, 8]
+  procedure_on_open: PROC-RW-OT-001

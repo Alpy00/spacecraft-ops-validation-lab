@@ -3,6 +3,7 @@ description: Record a transient high temperature and reset the persistence timer
 recording: ../recordings/transient_spike.csv
 parameter: RW1_TEMP
 expected:
+  unit: degC
   high_sample_times_s: [2, 3, 4]
   timer_reset_times_s: [5]
   alarm_open_times_s: []

@@ -60,7 +60,7 @@ def test_clock_advances_in_recording_with_no_packets(tmp_path):
         "requirement": "TEST-NO-PACKETS", "description": "Check the clock before first contact.",
         "recording": "empty.csv", "parameter": "RW1_TEMP", "clock_ticks_s": [0, 20],
         "expected": {
-            "high_sample_times_s": [], "timer_reset_times_s": [], "alarm_open_times_s": [],
+            "unit": "degC", "high_sample_times_s": [], "timer_reset_times_s": [], "alarm_open_times_s": [],
             "clock_checks": {
                 t: {"last_sample_s": None, "last_value": None, "age_s": None,
                     "freshness": "NO_DATA", "alarm": "CLEAR"} for t in (0, 20)

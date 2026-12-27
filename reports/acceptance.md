@@ -33,13 +33,14 @@ Rule: RW1_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            58                 -  CLEAR   -
-       1            59                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            74                 1  CLEAR   -
        4            72                 2  CLEAR   -
        5            64                 -  CLEAR   Below limit, timer reset
        6            62                 -  CLEAR   -
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4], observed [2, 3, 4]
 PASS timer_reset_times_s: expected [5], observed [5]
 PASS alarm_open_times_s: expected [], observed []
@@ -52,7 +53,7 @@ Rule: RW1_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -66,6 +67,7 @@ Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
 Operator procedure PROC-RW-OT-001 | Assess reaction-wheel overtemperature
   Verify wheel temperature [RW1_TEMP] | Record the wheel temperature and mission time at alarm opening.
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
@@ -79,7 +81,7 @@ Rule: RW1_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -99,6 +101,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
        13               10               74.5        3  STALE      OPEN
        20               10               74.5       10  STALE      OPEN
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_times_s: expected [7], observed [7]
@@ -130,13 +133,14 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            58                 -  CLEAR   -
-       1            59                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            74                 1  CLEAR   -
        4            72                 2  CLEAR   -
        5            64                 -  CLEAR   Below limit, timer reset
        6            62                 -  CLEAR   -
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4], observed [2, 3, 4]
 PASS timer_reset_times_s: expected [5], observed [5]
 PASS alarm_open_times_s: expected [], observed []
@@ -149,7 +153,7 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -163,6 +167,7 @@ Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
 Operator procedure PROC-RW-OT-001 | Assess reaction-wheel overtemperature
   Verify wheel temperature [RW1_TEMP] | Record the wheel temperature and mission time at alarm opening.
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
@@ -176,7 +181,7 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -196,6 +201,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
        13               10               74.5        3  STALE      OPEN
        20               10               74.5       10  STALE      OPEN
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_times_s: expected [7], observed [7]
@@ -228,13 +234,14 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            58                 -  CLEAR   -
-       1            59                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            74                 1  CLEAR   -
        4            72                 2  CLEAR   -
        5            64                 -  CLEAR   Below limit, timer reset
        6            62                 -  CLEAR   -
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4], observed [2, 3, 4]
 PASS timer_reset_times_s: expected [5], observed [5]
 PASS alarm_open_times_s: expected [], observed []
@@ -247,7 +254,7 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -261,6 +268,7 @@ Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
 Operator procedure PROC-RW-OT-001 | Assess reaction-wheel overtemperature
   Verify wheel temperature [RW1_HOUSING_TEMP] | Record the wheel temperature and mission time at alarm opening.
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
@@ -274,7 +282,7 @@ Rule: RW1_HOUSING_TEMP >= 70 degC for 5 s
 
 Time (s)  Value (degC)  High elapsed (s)  Alarm   Event
        0            60                 -  CLEAR   -
-       1            68                 -  CLEAR   -
+       1          69.9                 -  CLEAR   -
        2            70                 0  CLEAR   Reached high limit, timer started
        3            71                 1  CLEAR   -
        4          72.5                 2  CLEAR   -
@@ -294,6 +302,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
        13               10               74.5        3  STALE      OPEN
        20               10               74.5       10  STALE      OPEN
 
+PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
 PASS alarm_open_times_s: expected [7], observed [7]

@@ -3,6 +3,7 @@ description: Open one overtemperature alarm during sustained heating and identif
 recording: ../recordings/sustained_heating.csv
 parameter: RW1_TEMP
 expected:
+  unit: degC
   high_sample_times_s: [2, 3, 4, 5, 6, 7, 8, 9, 10]
   timer_reset_times_s: []
   alarm_open_window_s: [7, 8]

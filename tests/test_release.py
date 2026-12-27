@@ -28,6 +28,36 @@ def test_release_matrix(database, procedures, exit_code):
         assert "Campaign: 4/4" in result.stdout
 
 
+@pytest.mark.parametrize(("field", "value", "evidence"), [
+    ("unit", "K", "FAIL unit: expected degC, observed K"),
+    ("high_limit", 69.9, "FAIL high_sample_times_s"),
+    ("high_limit", 68.5, "FAIL high_sample_times_s"),
+])
+def test_unit_or_lowered_limit_rejects_release(tmp_path, field, value, evidence):
+    database = yaml.safe_load((ROOT / "mission_db/v2.yaml").read_text())
+    database["parameters"]["RW1_HOUSING_TEMP"][field] = value
+    path = tmp_path / "candidate.yaml"
+    path.write_text(yaml.safe_dump(database))
+    result = run_demo("--database", str(path), "--procedures", "procedures/v2.yaml")
+    assert result.returncode == 1, result.stderr or result.stdout
+    assert result.stdout.count(evidence) == 3
+    assert f"parameters.RW1_HOUSING_TEMP.{field}" in result.stdout
+    for number in ("001", "002", "003"):
+        assert f"FAIL REQ-RW-TEMP-{number}" in result.stdout
+    assert "PASS REQ-RW-PROC-004" in result.stdout
+
+
+def test_replay_scenario_must_state_expected_unit(tmp_path):
+    scenario = yaml.safe_load((ROOT / "scenarios/transient_spike.yaml").read_text())
+    scenario["recording"] = str(ROOT / "recordings/transient_spike.csv")
+    del scenario["expected"]["unit"]
+    path = tmp_path / "no_unit.yaml"
+    path.write_text(yaml.safe_dump(scenario))
+    result = run_demo("--scenario", str(path))
+    assert result.returncode == 2, result.stdout
+    assert "Scenario expectations require unit" in result.stderr
+
+
 def test_reference_check_covers_unassigned_procedures_and_missing_steps(tmp_path):
     package = yaml.safe_load((ROOT / "procedures/v1.yaml").read_text())
     package["procedures"]["PROC-OTHER"] = package["procedures"].pop("PROC-RW-OT-001")

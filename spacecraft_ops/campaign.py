@@ -125,6 +125,7 @@ def run_scenario(
         rule_path=f"{database_path} -> parameters.{parameter}",
         recording_path=recording_path,
         procedure_hint=f"{database_path} -> on_alarm_open.{parameter} and {procedures_path} -> procedures",
+        unit=rule.unit,
         clock_readings=readings,
     )
     print(f"{'PASS' if passed else 'FAIL'} {requirement}")

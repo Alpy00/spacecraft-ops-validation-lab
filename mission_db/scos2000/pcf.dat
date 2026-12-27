@@ -1,0 +1,2 @@
+RW1_SPD	Wheel 1 speed	1001	rpm	4	12				N	R			N	0		AOCS					0	B
+RW1_TEMP	Wheel 1 temperature	1002	degC	5	1				N	R			N	1		AOCS					0	B

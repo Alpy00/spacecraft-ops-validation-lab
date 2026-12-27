@@ -73,21 +73,25 @@ def check_expectations(
     rule_path: str,
     recording_path: Path,
     procedure_hint: str,
+    unit: str,
     clock_readings: list[ClockReading] | None = None,
 ) -> bool:
-    exact_fields = {"high_sample_times_s", "timer_reset_times_s", "alarm_open_times_s"}
-    window_fields = {"high_sample_times_s", "timer_reset_times_s", "alarm_open_window_s"}
+    exact_fields = {"unit", "high_sample_times_s", "timer_reset_times_s", "alarm_open_times_s"}
+    window_fields = {"unit", "high_sample_times_s", "timer_reset_times_s", "alarm_open_window_s"}
     if not isinstance(expected, dict) or expected.keys() - {"procedure_on_open", "clock_checks"} not in (
         exact_fields, window_fields
     ):
         raise ValueError(
-            "Scenario expectations require high_sample_times_s, timer_reset_times_s and either "
+            "Scenario expectations require unit, high_sample_times_s, timer_reset_times_s and either "
             "alarm_open_times_s or alarm_open_window_s. Optional fields are procedure_on_open and clock_checks."
         )
     for name, times in expected.items():
         if name == "clock_checks":
             continue
-        if name == "procedure_on_open":
+        if name == "unit":
+            if not isinstance(times, str) or not times.strip():
+                raise ValueError("unit must name the expected engineering unit")
+        elif name == "procedure_on_open":
             if not isinstance(times, str) or not times.strip():
                 raise ValueError("procedure_on_open must name a procedure")
         elif not isinstance(times, list) or any(type(t) is not int or t < 0 for t in times):
@@ -96,7 +100,7 @@ def check_expectations(
     high = [row.sample.time_s for row in observations if row.high_elapsed_s is not None]
     resets = [row.sample.time_s for row in observations if row.timer_reset]
     openings = [row.sample.time_s for row in observations if row.alarm_opened]
-    checks = []
+    checks = [report_check("unit", expected["unit"], unit, expected["unit"] == unit, f"{rule_path}.unit")]
     for name, actual, hint in (
         ("high_sample_times_s", high, f"{rule_path}.high_limit"),
         ("timer_reset_times_s", resets, f"the below-limit samples in {recording_path}"),

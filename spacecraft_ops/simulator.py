@@ -8,9 +8,10 @@ from collections.abc import Iterator
 from .telemetry import Sample
 
 
+# The 69.9 sample sits just below the 70 degC limit, so a lowered limit changes the evidence.
 PROFILES = {
-    "transient_spike": (58, 59, 70, 74, 72, 64, 62),
-    "sustained_heating": (60, 68, 70, 71, 72.5, 73, 74, 75.5, 76, 75, 74.5),
+    "transient_spike": (58, 69.9, 70, 74, 72, 64, 62),
+    "sustained_heating": (60, 69.9, 70, 71, 72.5, 73, 74, 75.5, 76, 75, 74.5),
 }
 
 

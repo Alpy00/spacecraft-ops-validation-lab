@@ -48,6 +48,7 @@ Requirement `REQ-RW-PROC-004` checks every step in the selected package, includi
 
 | Mission time | RW1_TEMP | Evidence |
 | --- | --- | --- |
+| 1 s | 69.9 °C | A sample just below the limit leaves the timer clear. |
 | 2 s | 70 °C | First sample at the high limit starts the timer. |
 | 3 s | 74 °C | The peak sample arrives one second into the excursion. |
 | 4 s | 72 °C | The third high sample gives two seconds of observed persistence. |
@@ -55,7 +56,9 @@ Requirement `REQ-RW-PROC-004` checks every step in the selected package, includi
 
 Opening an alarm requires a high sample at least five seconds after the first high sample. The earliest qualifying time would be 7 s. Recovery at 5 s ends this excursion. The expected verdict is `PASS REQ-RW-TEMP-001`.
 
-The CLI prints every measurement and compares the observed high samples, resets and opening times with the scenario. A missing spike fails the campaign even when the alarm count is zero.
+The CLI prints every measurement and compares the unit, high samples, resets and opening times with the scenario. A missing spike fails the campaign even when the alarm count is zero.
+
+Both recordings hold 69.9 °C at 1 s. A database that lowers the high limit to 69.9 °C or below turns that sample into a high sample and fails all three telemetry requirements. A limit between 69.9 and 70 °C stays undetected. Each replay scenario also states its `unit`, so a database that relabels the channel from `degC` to `K` is rejected.
 
 ## Sustained heating
 
@@ -93,6 +96,29 @@ Age is the clock time minus the last valid packet time. The v1 database allows a
 
 The scenario's `clock_ticks_s` drives the replay, while `expected.clock_checks` specifies the required evidence at each instant. Raising only `parameters.RW1_TEMP.max_age_s` to 3 makes the 13 s check fail with `expected STALE, observed FRESH`.
 
+## SCOS-2000 import tables
+
+`python -m spacecraft_ops.scos2000` checks and lists a small synthetic database in the tab-separated format that the SCOS-2000 mission control system imports. The [sample folder](mission_db/scos2000/) holds parameters (`pcf.dat`), monitoring settings (`ocf.dat`) and limits (`ocp.dat`).
+
+```text
+Name      Unit  Samples  Check       Low      High  Description
+RW1_SPD   rpm         3  soft      -4000      4000  Wheel 1 speed
+RW1_TEMP  degC        5  soft        -10        70  Wheel 1 temperature
+RW1_TEMP  degC        5  hard        -20        80  Wheel 1 temperature
+```
+
+The [reader](spacecraft_ops/scos2000.py) checks column counts, field lengths, mandatory fields and references between the tables. It lists the file and line of each problem it finds and returns exit code 2. Pass another folder as an argument to check it.
+
+SCOS-2000 rules differ from the YAML databases in three ways that matter for this lab.
+
+| Topic | YAML databases | SCOS-2000 tables |
+| --- | --- | --- |
+| Persistence | Elapsed seconds since the first high sample | Number of consecutive violating samples (`OCF_NBCHCK`) |
+| Value equal to the limit | Starts the timer | Within limits |
+| Parameter name | Any length | At most 8 characters, so `RW1_HOUSING_TEMP` from v2 does not fit |
+
+The column layout follows the SCOS-2000 Database Import ICD, EGOS-MCS-S2K-ICD-0001, issue 6.7 draft A of December 2009. The files have not been loaded into a real SCOS-2000 system. The reader rejects calibrations, validity conditions, synthetic parameters and checks other than soft and hard limits. The four acceptance scenarios still run on the YAML databases only. The [reader tests](tests/test_scos2000.py) cover the sample and each rejected inconsistency.
+
 ## Architecture and assumptions
 
 ```mermaid
@@ -108,7 +134,7 @@ flowchart LR
     S -->|Expected evidence| C
 ```
 
-- A recording row contains `time_s,parameter,value`. Both fixtures contain one calibrated temperature channel sampled every second while packets are available. The mission database supplies its unit. Valid packets have the selected parameter, a finite value and a strictly increasing timestamp.
+- A recording row contains `time_s,parameter,value`. Both fixtures contain one calibrated temperature channel sampled every second while packets are available. The mission database supplies its unit, which must match the unit in the replay scenario. Valid packets have the selected parameter, a finite value and a strictly increasing timestamp.
 - The simulator emits deterministic one-hertz temperature profiles. Run `python -m spacecraft_ops.simulator sustained_heating` to see the CSV. The simulator and replay reader produce identical `Sample` objects. The temperature monitor accepts packets through `receive` and advances packet-free time through `advance_to`. All times are integer mission seconds. At a shared timestamp the replay processes the packet before the clock check.
 - Equality with the high limit starts the timer at zero. A subsequent high sample qualifies when elapsed time reaches the configured duration. A below-limit sample clears the timer and the alarm. Each scenario starts from a clear state.
 - Before the first valid packet, a clock check reports `NO_DATA` and displays a dash for the last value, timestamp and age. After a gap longer than `max_age_s`, the next high sample starts a new measured interval at zero. An already open alarm survives the gap.
@@ -129,6 +155,8 @@ flowchart LR
 | REQ-RW-TEMP-003, retained alarm | An incorrect CLEAR state at 13 s fails acceptance even when the last measurement, age and freshness match. | `test_clock_check_rejects_loss_of_open_alarm` |
 | REQ-RW-TEMP-003, no contact and recovery | A header-only recording supports clock checks. After a dropout, the first valid packet refreshes the data and a below-limit packet clears the alarm. | `test_clock_advances_in_recording_with_no_packets`, `test_packet_order_and_recovery_on_the_test_clock` |
 | REQ-RW-TEMP-003, validity and persistence | A rejected packet leaves the last valid measurement intact. A pending alarm needs new evidence after a stale gap. | `test_rejected_measurement_cannot_refresh_telemetry_or_clear_alarm`, `test_pending_timer_restarts_after_a_stale_gap` |
+| REQ-RW-TEMP-001 to 003, database drift | A changed unit or a high limit of 69.9 °C or lower fails all three requirements. | `test_unit_or_lowered_limit_rejects_release` |
+| REQ-RW-TEMP-001 to 003, scenario completeness | A replay scenario without an expected unit is an input error with exit code 2. | `test_replay_scenario_must_state_expected_unit` |
 | REQ-RW-PROC-004 | Accept v1/v1, reject v2/v1 with the procedure and step name, accept v2/v2. | `test_release_matrix` |
 | REQ-RW-PROC-004, reference integrity | Detect a missing required step, a broken reference in an unassigned procedure and an existing mnemonic for the wrong channel. | `test_reference_check_covers_unassigned_procedures_and_missing_steps`, `test_reference_to_existing_but_wrong_channel_fails` |
 

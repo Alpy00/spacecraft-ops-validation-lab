@@ -69,6 +69,7 @@ def test_campaign_rejects_missing_procedure_and_finishes_remaining_scenario(tmp_
 
 def test_two_openings_inside_window_fail_timing_check(capsys):
     expected = {
+        "unit": "degC",
         "high_sample_times_s": [7, 8],
         "timer_reset_times_s": [],
         "alarm_open_window_s": [7, 8],
@@ -81,7 +82,7 @@ def test_two_openings_inside_window_fail_timing_check(capsys):
     passed = check_expectations(
         expected, duplicated, ["PROC-RW-OT-001", "PROC-RW-OT-001"],
         rule_path="parameters.RW1_TEMP", recording_path=ROOT / "recordings/sustained_heating.csv",
-        procedure_hint="on_alarm_open.RW1_TEMP",
+        procedure_hint="on_alarm_open.RW1_TEMP", unit="degC",
     )
 
     assert not passed

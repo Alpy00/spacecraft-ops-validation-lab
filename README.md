@@ -44,6 +44,28 @@ In both releases the recording channel is `RW1_TEMP`. Ground procedures address 
 
 Requirement `REQ-RW-PROC-004` checks every step in the selected package, including procedures that no alarm invoked. It also requires the named wheel-temperature step to address the intended recording channel. With v2 and the old package, the alarm still opens at 7 s and its assigned procedure exists. The step inside that procedure fails reference validation. This static check has no telemetry event time. The corrected package changes one step parameter and its package version. [Scenario](scenarios/procedure_references.yaml) · [Original procedure](procedures/v1.yaml) · [Corrected procedure](procedures/v2.yaml)
 
+## Compare two mission databases
+
+The comparison shows what a new database changes and which operator procedures need attention, before any telemetry is replayed.
+
+```sh
+python -m spacecraft_ops.compare mission_db/v1.yaml mission_db/v2.yaml --procedures procedures/v1.yaml
+```
+
+```text
+Parameter changes
+  RW1_TEMP -> RW1_HOUSING_TEMP | renamed, still reads channel RW1_TEMP
+
+Affected procedures
+  BROKEN PROC-RW-OT-001 / Verify wheel temperature | use RW1_HOUSING_TEMP instead of RW1_TEMP
+
+Parameters changed: 1 | Broken: 1 | To review: 0
+```
+
+Parameters are matched by recording channel, so a rename is not reported as a removal and an addition. `BROKEN` marks a step or alarm procedure that no longer works with the new database. `REVIEW` marks one that still works while a limit, unit or other setting behind it changed. Pass the procedure package written for the old database.
+
+The command returns `1` when anything is broken, `0` otherwise and `2` for an input error. It reads the YAML databases, not the SCOS-2000 tables. It complements the acceptance campaign, which still decides whether a release is accepted. The [comparison tests](tests/test_compare.py) cover renames, changed settings, reused and removed mnemonics and alarm procedures.
+
 ## Transient spike
 
 | Mission time | RW1_TEMP | Evidence |
@@ -58,7 +80,7 @@ Opening an alarm requires a high sample at least five seconds after the first hi
 
 The CLI prints every measurement and compares the unit, high samples, resets and opening times with the scenario. A missing spike fails the campaign even when the alarm count is zero.
 
-Both recordings hold 69.9 °C at 1 s. A database that lowers the high limit to 69.9 °C or below turns that sample into a high sample and fails all three telemetry requirements. A limit between 69.9 and 70 °C stays undetected. Each replay scenario also states its `unit`, so a database that relabels the channel from `degC` to `K` is rejected.
+Both recordings hold 69.9 °C at 1 s. A database that lowers the high limit to 69.9 °C or below turns that sample into a high sample and fails all three telemetry requirements. The replay does not detect a limit between 69.9 and 70 °C, but the [database comparison](#compare-two-mission-databases) lists it for review. Each replay scenario also states its `unit`, so a database that relabels the channel from `degC` to `K` is rejected.
 
 ## Sustained heating
 

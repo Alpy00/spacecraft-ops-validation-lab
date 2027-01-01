@@ -1,4 +1,8 @@
-"""Emit the two deterministic, one-hertz wheel temperature profiles as replayable CSV."""
+"""Emit the two deterministic, one-hertz wheel temperature profiles as replayable CSV.
+
+The profiles are logic test signals. Their fastest steps are hundreds of times
+faster than a real wheel housing could follow.
+"""
 
 import argparse
 import csv

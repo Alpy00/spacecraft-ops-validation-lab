@@ -19,7 +19,7 @@ def test_campaign_reports_last_measurement_and_open_alarm_through_dropout():
     assert "Campaign: 4/4 scenarios passed" in result.stdout
     outage = result.stdout.split("REQ-RW-TEMP-003 |", 1)[1]
     assert outage.count("Alarm opened ->") == 1
-    assert "PASS alarm_open_times_s: expected [7], observed [7]" in outage
+    assert "PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]" in outage
     table = outage.split("Freshness  Alarm\n", 1)[1].split("\n\n", 1)[0]
     assert [line.split() for line in table.splitlines()] == [
         ["12", "10", "74.5", "2", "FRESH", "OPEN"],
@@ -52,6 +52,17 @@ def test_clock_check_rejects_loss_of_open_alarm(capsys):
         expected, [cleared], "parameters.RW1_TEMP", ROOT / "recordings/sustained_heating.csv"
     )
     assert "FAIL clock 13 s alarm: expected OPEN, observed CLEAR" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("field", "wanted"), [("last_sample_s", 9), ("last_value", 74.0), ("age_s", 4)])
+def test_clock_check_rejects_wrong_last_measurement(field, wanted):
+    expected = {"last_sample_s": 10, "last_value": 74.5, "age_s": 3, "freshness": "STALE", "alarm": "OPEN"}
+    reading = ClockReading(13, Sample(10, "RW1_TEMP", 74.5), max_age_s=2, alarm_open=True)
+    path = ROOT / "recordings/sustained_heating.csv"
+    assert check_clock_readings({13: expected}, [reading], "rule", path)
+    assert not check_clock_readings({13: expected | {field: wanted}}, [reading], "rule", path)
+    # A scheduled check whose clock tick never ran must not pass unnoticed.
+    assert not check_clock_readings({13: expected, 20: expected}, [reading], "rule", path)
 
 
 def test_clock_advances_in_recording_with_no_packets(tmp_path):

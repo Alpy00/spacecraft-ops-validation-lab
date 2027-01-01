@@ -1,6 +1,17 @@
-"""A packet and the last-known telemetry at a mission-clock instant."""
+"""A packet, the last-known telemetry at a mission-clock instant and the accepted number formats."""
 
+import re
 from dataclasses import dataclass
+
+
+# Python alone would also accept 1_0, other digit characters and nan.
+INTEGER = re.compile(r"[+-]?(0|[1-9][0-9]*)")
+REAL = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+def exact(value: float) -> str:
+    """Print every digit, so that 69.9999999 is never shown as 70."""
+    return repr(float(value)).removesuffix(".0")
 
 
 @dataclass(frozen=True)

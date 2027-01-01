@@ -104,7 +104,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
 PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
-PASS alarm_open_times_s: expected [7], observed [7]
+PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
 PASS clock_ticks_s: expected [12, 13, 20], observed [12, 13, 20]
 PASS clock evidence: last measurement, age, freshness and alarm match at every tick
 PASS REQ-RW-TEMP-003
@@ -204,7 +204,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
 PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
-PASS alarm_open_times_s: expected [7], observed [7]
+PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
 PASS clock_ticks_s: expected [12, 13, 20], observed [12, 13, 20]
 PASS clock evidence: last measurement, age, freshness and alarm match at every tick
 PASS REQ-RW-TEMP-003
@@ -305,7 +305,7 @@ Clock (s)  Last packet (s)  Last value (degC)  Age (s)  Freshness  Alarm
 PASS unit: expected degC, observed degC
 PASS high_sample_times_s: expected [2, 3, 4, 5, 6, 7, 8, 9, 10], observed [2, 3, 4, 5, 6, 7, 8, 9, 10]
 PASS timer_reset_times_s: expected [], observed []
-PASS alarm_open_times_s: expected [7], observed [7]
+PASS alarm_open_window_s: expected one opening in [7, 8], observed [7]
 PASS clock_ticks_s: expected [12, 13, 20], observed [12, 13, 20]
 PASS clock evidence: last measurement, age, freshness and alarm match at every tick
 PASS REQ-RW-TEMP-003

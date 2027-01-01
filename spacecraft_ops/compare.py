@@ -7,10 +7,11 @@ from pathlib import Path
 
 import yaml
 
+from .database import alarm_rule, load_database, load_package
 from .procedures import parameter_index, step_parameters
 
 
-# BROKEN worked with the old database and fails with the new one. REVIEW still works but its context changed.
+# BROKEN cannot work with the new database. REVIEW still resolves, but something behind it changed.
 BROKEN, REVIEW = "BROKEN", "REVIEW"
 Finding = tuple[str, str, str]
 
@@ -40,17 +41,18 @@ class Change:
         return f"{name} | {'; '.join(details)}"
 
 
-def alarm_procedures(database: dict) -> dict:
-    bindings = database.get("on_alarm_open", {})
-    if not isinstance(bindings, dict):
-        raise ValueError("on_alarm_open must be a mapping")
-    return bindings
+def as_written(definition: dict, key: str) -> str:
+    """Spell a value as YAML does, so that 5, 5.0 and '5' stay distinguishable."""
+    if key not in definition:
+        return "none"
+    text = yaml.safe_dump(definition[key], default_flow_style=True, width=float("inf"))
+    return text.removesuffix("...\n").strip()
 
 
 def compare_databases(old: dict, new: dict) -> list[Change]:
     """Match parameters by recording channel, so a rename is not mistaken for a removal."""
     old_names, new_names = parameter_index(old["parameters"]), parameter_index(new["parameters"])
-    old_bindings, new_bindings = alarm_procedures(old), alarm_procedures(new)
+    old_bindings, new_bindings = old["on_alarm_open"], new["on_alarm_open"]
     changes = []
     for channel in sorted(old_names.keys() | new_names.keys()):
         old_name, new_name = old_names.get(channel), new_names.get(channel)
@@ -58,9 +60,9 @@ def compare_databases(old: dict, new: dict) -> list[Change]:
         if old_name is not None and new_name is not None:
             before, after = old["parameters"][old_name], new["parameters"][new_name]
             fields = tuple(
-                f"{key} {before.get(key, 'none')} -> {after.get(key, 'none')}"
+                f"{key} {as_written(before, key)} -> {as_written(after, key)}"
                 for key in dict.fromkeys([*before, *after])
-                if key != "source" and before.get(key) != after.get(key)
+                if key != "source" and as_written(before, key) != as_written(after, key)
             )
         change = Change(
             channel, old_name, new_name, fields, old_bindings.get(old_name), new_bindings.get(new_name)
@@ -71,27 +73,43 @@ def compare_databases(old: dict, new: dict) -> list[Change]:
 
 
 def alarm_findings(changes: list[Change], new: dict, catalog: dict) -> list[Finding]:
+    """Check every alarm of the new database, including those the comparison itself left unchanged."""
     findings = []
+    bindings = new["on_alarm_open"]
     for change in changes:
         before, after = change.old_procedure, change.new_procedure
+        if before is None or before == after:
+            continue
+        if after is not None:
+            findings.append((REVIEW, before, f"the {change.new_name} alarm now opens {after} instead"))
+            continue
+        message = f"the {change.new_name} alarm no longer opens it"
         if change.new_name is None:
-            if before is not None:
-                findings.append((REVIEW, before, f"the {change.old_name} alarm that opened it was removed"))
-        elif after is None:
-            if before is not None:
-                message = f"the {change.new_name} alarm no longer opens it"
-                if change.old_name != change.new_name and change.old_name in alarm_procedures(new):
-                    message += f", on_alarm_open still lists {change.old_name}"
-                findings.append((BROKEN, before, message))
-        elif before != after:
-            if before is not None:
-                findings.append((REVIEW, before, f"the {change.new_name} alarm now opens {after} instead"))
-            if after in catalog:
-                findings.append((REVIEW, after, f"now opened by the {change.new_name} alarm"))
-            else:
-                findings.append((BROKEN, after, f"opened by the {change.new_name} alarm but missing from the package"))
+            message = f"the {change.old_name} alarm that opened it was removed"
+        if change.old_name != change.new_name and change.old_name in bindings:
+            message += f", on_alarm_open still lists {change.old_name}"
+        findings.append((BROKEN, before, message))
+
+    by_channel = {change.channel: change for change in changes}
+    for channel, name in parameter_index(new["parameters"]).items():
+        procedure, change = bindings.get(name), by_channel.get(channel)
+        if procedure is None:
+            continue
+        broken = False
+        try:
+            alarm_rule(channel, name, new["parameters"][name])
+        except ValueError as exc:
+            broken = True
+            findings.append((BROKEN, procedure, f"the {name} alarm cannot run, {exc}"))
+        if procedure not in catalog:
+            broken = True
+            findings.append((BROKEN, procedure, f"opened by the {name} alarm but missing from the package"))
+        if broken or change is None:
+            continue
+        if change.old_procedure != procedure:
+            findings.append((REVIEW, procedure, f"now opened by the {name} alarm"))
         elif change.fields:
-            findings.append((REVIEW, after, f"opened by the {change.new_name} alarm: {'; '.join(change.fields)}"))
+            findings.append((REVIEW, procedure, f"opened by the {name} alarm: {'; '.join(change.fields)}"))
     return findings
 
 
@@ -102,17 +120,18 @@ def step_findings(changes: list[Change], old: dict, new: dict, catalog: dict) ->
     findings = []
     for (procedure_id, step), parameter in step_parameters(catalog).items():
         subject = f"{procedure_id} / {step}"
-        channel = old_channels.get(parameter)
+        # A step that only resolves in the new database has already been updated.
+        channel = old_channels.get(parameter, new_channels.get(parameter))
         if channel is None:
-            # A step that only resolves in the new database has already been updated.
-            if parameter not in new_channels:
-                findings.append((BROKEN, subject, f"{parameter} is in neither database"))
+            findings.append((BROKEN, subject, f"{parameter} is in neither database"))
             continue
         change = by_channel.get(channel)
         if change is None:
             continue
         if change.new_name == parameter:
-            if change.fields:
+            if change.old_name is None:
+                findings.append((REVIEW, subject, f"reads {parameter}, which is new: channel {channel}"))
+            elif change.fields:
                 findings.append((REVIEW, subject, f"reads {parameter}: {'; '.join(change.fields)}"))
             continue
         if change.new_name is None:
@@ -125,13 +144,6 @@ def step_findings(changes: list[Change], old: dict, new: dict, catalog: dict) ->
     return findings
 
 
-def load(path: Path) -> dict:
-    document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(document, dict):
-        raise ValueError(f"{path}: expected a YAML mapping")
-    return document
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("old", type=Path, help="Mission database in use.")
@@ -142,18 +154,18 @@ def main() -> int:
     )
     args = parser.parse_args()
     try:
-        old, new, package = load(args.old), load(args.new), load(args.procedures)
+        old, new, package = load_database(args.old), load_database(args.new), load_package(args.procedures)
         catalog = package["procedures"]
         changes = compare_databases(old, new)
         findings = step_findings(changes, old, new, catalog) + alarm_findings(changes, new, catalog)
-        header = f"Mission database {old['version']} -> {new['version']} | Procedure package {package['version']}"
-    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
+    except (OSError, OverflowError, ValueError) as exc:
         print(f"Input error: {exc}", file=sys.stderr)
         return 2
 
     findings.sort()
     broken = sum(status == BROKEN for status, _, _ in findings)
-    print(f"{header}\n\nParameter changes")
+    print(f"Mission database {old['version']} -> {new['version']} | Procedure package {package['version']}")
+    print("\nParameter changes")
     for change in changes or ["none"]:
         print(f"  {change}")
     print("\nAffected procedures")

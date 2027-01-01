@@ -67,6 +67,25 @@ def test_campaign_rejects_missing_procedure_and_finishes_remaining_scenario(tmp_
     assert "Campaign: 1/2 scenarios passed" in result.stdout
 
 
+def test_latest_accepted_opening_passes_the_whole_campaign(tmp_path):
+    """Sustained heating and telemetry loss share one recording, so they must accept the same openings."""
+    candidate = tmp_path / "candidate.yaml"
+    text = (ROOT / "mission_db/v1.yaml").read_text(encoding="utf-8")
+    candidate.write_text(text.replace("persistence_s: 5", "persistence_s: 6"), encoding="utf-8")
+    result = run_demo("--database", str(candidate))
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.count("expected one opening in [7, 8], observed [8]") == 2
+
+
+def test_wrong_timer_reset_fails(capsys):
+    expected = {"unit": "degC", "high_sample_times_s": [], "timer_reset_times_s": [], "alarm_open_times_s": []}
+    observations = [Observation(Sample(5, "RW1_TEMP", 64.0), None, timer_reset=True)]
+    assert not check_expectations(
+        expected, observations, [], rule_path="rule", recording_path=ROOT, procedure_hint="", unit="degC",
+    )
+    assert "FAIL timer_reset_times_s: expected [], observed [5]" in capsys.readouterr().out
+
+
 def test_two_openings_inside_window_fail_timing_check(capsys):
     expected = {
         "unit": "degC",

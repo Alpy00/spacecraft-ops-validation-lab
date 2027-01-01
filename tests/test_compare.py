@@ -4,7 +4,7 @@ import sys
 import pytest
 import yaml
 
-from .cli import ROOT
+from .cli import ROOT, run_demo
 
 
 V1, V2 = "mission_db/v1.yaml", "mission_db/v2.yaml"
@@ -86,7 +86,7 @@ def test_removed_parameter(candidate):
     assert "RW1_TEMP | removed, read channel RW1_TEMP" in result.stdout
     assert "RW1_SPEED | added, reads channel RW1_SPEED" in result.stdout
     assert f"BROKEN {STEP} | RW1_TEMP was removed" in result.stdout
-    assert "REVIEW PROC-RW-OT-001 | the RW1_TEMP alarm that opened it was removed" in result.stdout
+    assert "BROKEN PROC-RW-OT-001 | the RW1_TEMP alarm that opened it was removed" in result.stdout
 
 
 def test_rename_that_forgets_the_alarm_procedure(candidate):
@@ -128,3 +128,75 @@ def test_unreadable_database_is_an_input_error(path):
     result = compare(V1, path)
     assert result.returncode == 2, result.stdout
     assert "Input error" in result.stderr
+
+
+def set_rule(**values):
+    return lambda database: database["parameters"]["RW1_TEMP"].update(values)
+
+
+@pytest.mark.parametrize(("edit", "change", "problem"), [
+    (lambda db: db["parameters"]["RW1_TEMP"].pop("high_limit"), "high_limit 70.0 -> none", "missing high_limit"),
+    (set_rule(high_limit="70.0"), "high_limit 70.0 -> '70.0'", "high_limit must be a finite number"),
+    (set_rule(persistence_s=5.0), "persistence_s 5 -> 5.0", "persistence_s must be a positive integer"),
+    (set_rule(max_age_s=-1), "max_age_s 2 -> -1", "max_age_s must be a nonnegative integer"),
+    (set_rule(low_limit=0), "low_limit none -> 0", "unknown low_limit"),
+], ids=["missing", "text", "float-seconds", "negative-age", "unknown-field"])
+def test_alarm_that_the_campaign_cannot_run_is_broken(candidate, edit, change, problem):
+    path = candidate(V1, edit)
+    result = compare(V1, path)
+    assert result.returncode == 1, result.stderr
+    assert f"RW1_TEMP | {change}" in result.stdout
+    assert "BROKEN PROC-RW-OT-001 | the RW1_TEMP alarm cannot run, parameters.RW1_TEMP: " + problem in result.stdout
+    campaign = run_demo("--database", str(path))
+    assert campaign.returncode == 2
+    assert problem in campaign.stderr
+
+
+@pytest.mark.parametrize("new", [V1, V2])
+def test_alarm_procedure_missing_from_the_package_is_broken(tmp_path, new):
+    package = tmp_path / "empty.yaml"
+    package.write_text("version: empty\nprocedures: {}\n")
+    result = compare(V1, new, "--procedures", package)
+    assert result.returncode == 1, result.stdout
+    assert "BROKEN PROC-RW-OT-001 | opened by the RW1_" in result.stdout
+    assert "missing from the package" in result.stdout
+
+
+def test_removed_channel_with_a_leftover_binding(candidate):
+    path = candidate(V1, lambda db: db.update(parameters={"RW1_SPEED": {}}))
+    result = compare(V1, path)
+    assert "BROKEN PROC-RW-OT-001 | the RW1_TEMP alarm that opened it was removed, " \
+        "on_alarm_open still lists RW1_TEMP" in result.stdout
+
+
+def test_updated_steps_are_checked_against_the_new_database(candidate):
+    def edit(database):
+        database["parameters"]["RW1_HOUSING_TEMP"]["high_limit"] = 65.0
+        database["parameters"]["RW2_TEMP"] = {}
+    def add_step(document):
+        document["procedures"]["PROC-RW-OT-001"]["steps"].append(
+            {"name": "Compare wheel 2", "parameter": "RW2_TEMP", "instruction": "Record it."}
+        )
+    result = compare(V1, candidate(V2, edit), "--procedures", candidate("procedures/v2.yaml", add_step))
+    assert result.returncode == 0, result.stdout
+    assert f"REVIEW {STEP} | reads RW1_HOUSING_TEMP: high_limit 70.0 -> 65.0" in result.stdout
+    assert "REVIEW PROC-RW-OT-001 / Compare wheel 2 | reads RW2_TEMP, which is new: channel RW2_TEMP" in result.stdout
+
+
+def test_spelling_out_the_default_channel_is_not_a_change(candidate):
+    result = compare(V1, candidate(V1, lambda db: db["parameters"]["RW1_TEMP"].pop("source")))
+    assert "Parameters changed: 0" in result.stdout
+
+
+def test_lost_binding_does_not_claim_a_leftover_one(candidate):
+    result = compare(V1, candidate(V2, lambda db: db.update(on_alarm_open={})))
+    assert "the RW1_HOUSING_TEMP alarm no longer opens it\n" in result.stdout
+
+
+def test_broken_alarm_is_listed_first_and_only_once(candidate):
+    package = candidate("procedures/v1.yaml", lambda document: document["procedures"].update(
+        {"PROC-A": document["procedures"].pop("PROC-RW-OT-001")}
+    ))
+    result = compare(V1, candidate(V1, set_rule(high_limit=60.0)), "--procedures", package)
+    statuses = [line.split()[:2] for line in result.stdout.splitlines() if line.startswith("  ") and "PROC" in line]
+    assert statuses == [["BROKEN", "PROC-RW-OT-001"], ["REVIEW", "PROC-A"]]

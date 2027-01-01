@@ -3,8 +3,6 @@ import csv
 import sys
 from pathlib import Path
 
-import yaml
-
 from .campaign import run_campaign
 
 
@@ -22,7 +20,7 @@ def main() -> int:
     ]
     try:
         passed = run_campaign(args.database, scenarios, args.procedures)
-    except (OSError, csv.Error, yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
+    except (OSError, csv.Error, OverflowError, ValueError) as exc:
         print(f"Input error: {exc}", file=sys.stderr)
         return 2
     return 0 if passed else 1

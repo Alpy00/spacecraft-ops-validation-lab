@@ -3,12 +3,11 @@
 import csv
 from pathlib import Path
 
-import yaml
-
 from .acceptance import check_expectations
-from .alarms import Observation, TemperatureRule, replay
+from .alarms import Observation, replay
+from .database import alarm_rule, load_database, load_mapping, load_package
 from .procedures import check_procedure_references, parameter_index
-from .telemetry import ClockReading, Sample
+from .telemetry import INTEGER, REAL, ClockReading, Sample, exact
 
 
 def read_recording(path: Path) -> list[Sample]:
@@ -21,6 +20,8 @@ def read_recording(path: Path) -> list[Sample]:
             try:
                 if None in row or None in row.values():
                     raise ValueError("expected exactly three fields")
+                if not INTEGER.fullmatch(row["time_s"]) or not REAL.fullmatch(row["value"]):
+                    raise ValueError("time_s must be a decimal integer and value a decimal number")
                 samples.append(Sample(int(row["time_s"]), row["parameter"], float(row["value"])))
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{path}, row {rows.line_num}: {exc}") from exc
@@ -35,7 +36,7 @@ def print_replay(
         elapsed = observation.high_elapsed_s
         event = "-"
         if observation.timer_reset:
-            event = "Below limit, timer reset"
+            event = "Alarm cleared, timer reset" if observation.alarm_cleared else "Below limit, timer reset"
         elif observation.alarm_opened:
             if procedure is not None:
                 event = f"Alarm opened -> {procedure_id}"
@@ -49,7 +50,7 @@ def print_replay(
         sample = observation.sample
         elapsed_text = "-" if elapsed is None else str(elapsed)
         state = "OPEN" if observation.alarm_open else "CLEAR"
-        print(f"{sample.time_s:8}  {sample.value:12g}  {elapsed_text:>16}  {state:6}  {event}")
+        print(f"{sample.time_s:8}  {exact(sample.value):>12}  {elapsed_text:>16}  {state:6}  {event}")
 
     if procedure is not None and any(row.alarm_opened for row in observations):
         print(f"\nOperator procedure {procedure_id} | {procedure['title']}")
@@ -64,7 +65,7 @@ def print_clock_readings(readings: list[ClockReading], unit: str) -> None:
     for reading in readings:
         sample = reading.last_sample
         last_time = "-" if sample is None else str(sample.time_s)
-        value = "-" if sample is None else f"{sample.value:g}"
+        value = "-" if sample is None else exact(sample.value)
         age = "-" if reading.age_s is None else str(reading.age_s)
         alarm = "OPEN" if reading.alarm_open else "CLEAR"
         print(f"{reading.time_s:9}  {last_time:>15}  {value:>17}  {age:>7}  {reading.freshness:9}  {alarm}")
@@ -73,7 +74,7 @@ def print_clock_readings(readings: list[ClockReading], unit: str) -> None:
 def run_scenario(
     scenario_path: Path, database: dict, database_path: Path, package: dict, procedures_path: Path
 ) -> bool:
-    scenario = yaml.safe_load(scenario_path.read_text(encoding="utf-8"))
+    scenario = load_mapping(scenario_path, "requirement", "description", "expected")
     kind = scenario.get("kind", "replay")
     requirement = scenario["requirement"]
     print(f"{requirement} | {scenario['description']}")
@@ -88,34 +89,34 @@ def run_scenario(
         return passed
     if kind != "replay":
         raise ValueError(f"Unknown scenario kind: {kind}")
-    channel = scenario["parameter"]
-    parameter = parameter_index(database["parameters"])[channel]
-    definition = database["parameters"][parameter]
-    if not isinstance(definition, dict):
-        raise ValueError(f"parameters.{parameter} must be a mapping")
-    settings = definition.copy()
-    settings.pop("source", None)
-    max_age_s = settings.pop("max_age_s", None)
-    rule = TemperatureRule(parameter=channel, **settings)
-    recording_path = scenario_path.parent / scenario["recording"]
+    channel, recording = scenario.get("parameter"), scenario.get("recording")
+    if not all(isinstance(text, str) and text for text in (channel, recording)):
+        raise ValueError(f"{scenario_path}: a replay scenario needs a parameter and a recording")
+    parameter = parameter_index(database["parameters"]).get(channel)
+    if parameter is None:
+        print(f"{versions}\nFAIL parameter: nothing in {database_path} reads recording channel {channel}")
+        print(f"  Review {database_path} -> parameters.\nFAIL {requirement}")
+        return False
+    rule, max_age_s = alarm_rule(channel, parameter, database["parameters"][parameter])
+    recording_path = scenario_path.parent / recording
     ticks = scenario.get("clock_ticks_s", [])
     if not isinstance(ticks, list):
         raise ValueError("clock_ticks_s must be a list of mission times")
+    if ticks and max_age_s is None:
+        print(f"{versions}\nFAIL freshness: {database_path} sets no limit for the age of {parameter}")
+        print(f"  Review {database_path} -> parameters.{parameter}.max_age_s.\nFAIL {requirement}")
+        return False
     observations, readings = replay(
         read_recording(recording_path), rule, max_age_s=max_age_s, clock_ticks_s=ticks
     )
-    bindings = database.get("on_alarm_open", {})
-    catalog = package["procedures"]
-    if not isinstance(bindings, dict) or not isinstance(catalog, dict):
-        raise ValueError("on_alarm_open and procedures must be mappings")
-    procedure_id = bindings.get(parameter)
-    procedure = catalog.get(procedure_id)
+    procedure_id = database["on_alarm_open"].get(parameter)
+    procedure = package["procedures"].get(procedure_id)
     resolved_id = procedure_id if procedure is not None else None
     procedures_on_open = [resolved_id for row in observations if row.alarm_opened]
 
     print(f"{versions} | Recording {recording_path.name}")
     print(f"Recording channel {channel} -> mission parameter {parameter}")
-    print(f"Rule: {parameter} >= {rule.high_limit:g} {rule.unit} for {rule.persistence_s} s")
+    print(f"Rule: {parameter} >= {exact(rule.high_limit)} {rule.unit} for {rule.persistence_s} s")
     print_replay(observations, rule.unit, procedure_id, procedure)
     if readings:
         print_clock_readings(readings, rule.unit)
@@ -138,8 +139,7 @@ def run_campaign(
     scenarios = [scenario_path] if isinstance(scenario_path, Path) else scenario_path
     if not scenarios:
         raise ValueError("Select at least one scenario")
-    database = yaml.safe_load(database_path.read_text(encoding="utf-8"))
-    package = yaml.safe_load(procedures_path.read_text(encoding="utf-8"))
+    database, package = load_database(database_path), load_package(procedures_path)
     results = []
     for path in scenarios:
         if results:

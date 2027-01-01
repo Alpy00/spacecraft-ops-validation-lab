@@ -25,14 +25,16 @@ def step_parameters(catalog: dict) -> dict[tuple[str, str], str]:
         raise ValueError("Procedure catalog must be a mapping")
     references = {}
     for procedure_id, procedure in catalog.items():
-        if not isinstance(procedure, dict) or not isinstance(procedure.get("steps"), list):
-            raise ValueError(f"{procedure_id}.steps must be a list")
+        if not isinstance(procedure_id, str) or not isinstance(procedure, dict):
+            raise ValueError(f"Invalid procedure definition for {procedure_id!r}")
+        if not isinstance(procedure.get("title"), str) or not isinstance(procedure.get("steps"), list):
+            raise ValueError(f"{procedure_id} needs a title and a list of steps")
         for step in procedure["steps"]:
             if not isinstance(step, dict):
                 raise ValueError(f"Invalid step in {procedure_id}")
-            name, parameter = step.get("name"), step.get("parameter")
-            if not all(isinstance(value, str) and value.strip() for value in (name, parameter)):
-                raise ValueError(f"Each step in {procedure_id} needs a name and parameter")
+            name, parameter, instruction = (step.get(key) for key in ("name", "parameter", "instruction"))
+            if not all(isinstance(value, str) and value.strip() for value in (name, parameter, instruction)):
+                raise ValueError(f"Each step in {procedure_id} needs a name, parameter and instruction")
             key = (procedure_id, name)
             if key in references:
                 raise ValueError(f"Duplicate step name in {procedure_id}: {name}")
@@ -45,7 +47,7 @@ def check_procedure_references(
 ) -> bool:
     if not isinstance(expected, dict) or expected.get("unresolved_references") != []:
         raise ValueError("Procedure reference acceptance requires expected.unresolved_references: []")
-    assignments = expected["required_step_channels"]
+    assignments = expected.get("required_step_channels")
     if not isinstance(assignments, dict) or not assignments:
         raise ValueError("required_step_channels must specify the required procedure steps")
     by_source = parameter_index(parameters)

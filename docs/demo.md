@@ -12,7 +12,7 @@ Show the three decisions with `python -m spacecraft_ops.demo`.
 
 In the [report](../reports/acceptance.md), expand the mixed-version run. Show the sustained-heating row at 7 s and the clock check at 13 s.
 
-“The wheel reaches its limit at two seconds. Five seconds later the alarm opens at 75.5 degrees Celsius. It opens once. In the dropout test the last packet is three seconds old at this checkpoint. The data is stale and the alarm is still open. All three telemetry checks pass on the candidate.”
+“The recording is a compressed test signal. A real wheel housing warms over minutes. The signal reaches the limit at two seconds. Five seconds later the alarm opens at 75.5 degrees Celsius. It opens once. In the dropout test the last packet is three seconds old at this checkpoint. The data is stale and the alarm is still open. All three telemetry checks pass on the candidate.”
 
 ### 0:45–1:25 — Find the broken operator step
 

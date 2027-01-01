@@ -15,6 +15,8 @@ class TemperatureRule:
     persistence_s: int
 
     def __post_init__(self) -> None:
+        if not isinstance(self.unit, str) or not self.unit.strip():
+            raise ValueError("unit must name the engineering unit")
         if type(self.high_limit) not in (int, float) or not isfinite(self.high_limit):
             raise ValueError("high_limit must be a finite number")
         if type(self.persistence_s) is not int or self.persistence_s <= 0:
@@ -26,6 +28,7 @@ class Observation:
     sample: Sample
     high_elapsed_s: int | None
     timer_reset: bool = False
+    alarm_cleared: bool = False
     alarm_opened: bool = False
     alarm_open: bool = False
 
@@ -68,10 +71,10 @@ class TemperatureMonitor:
         self._last_sample = sample
 
         if sample.value < self.rule.high_limit:
-            reset = self._first_high_s is not None
+            reset, cleared = self._first_high_s is not None, self._alarm_open
             self._first_high_s = None
             self._alarm_open = False
-            return Observation(sample, None, timer_reset=reset)
+            return Observation(sample, None, timer_reset=reset, alarm_cleared=cleared)
 
         # A new sequence of high samples may start while the previous alarm is still open.
         stale_gap = (

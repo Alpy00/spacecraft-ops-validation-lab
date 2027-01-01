@@ -66,7 +66,11 @@ def main() -> int:
             "Expand a run to see the measurements, event times, procedure steps and requirement verdicts.",
             "", *evidence,
         ]
-        args.report.write_text("\n".join(report), encoding="utf-8")
+        try:
+            args.report.write_text("\n".join(report), encoding="utf-8")
+        except OSError as exc:
+            print(f"Input error: {exc}", file=sys.stderr)
+            return 2
     return 0 if verified else 1
 
 
